@@ -56,7 +56,9 @@ Every slide uses the same layout:
 
 **Headline:** 1 in 15 Kiva loans expires unfunded, a $34M shortfall over 3.5 years. We want to predict and prevent those failures.
 
-**Visual:** none, or three icon tiles: borrower / field partner / lender.
+**Visual:** `docs/figures/problem_overview.png`
+
+![Problem overview](docs/figures/problem_overview.png)
 
 **On the slide:**
 - **6.6%** of loans with a known outcome expired unfunded (**43,581 loans**)
@@ -80,7 +82,9 @@ Every slide uses the same layout:
 
 **Headline:** 671k loans across 87 countries, 2014–2017. $565M requested, 93% of it funded.
 
-**Visual:** stat tiles of the numbers below.
+**Visual:** `docs/figures/dataset_overview.png`
+
+![Dataset overview](docs/figures/dataset_overview.png)
 
 **On the slide:**
 
@@ -146,7 +150,9 @@ Every slide uses the same layout:
 
 **Headline:** There's no "approved" column, so we build one: a loan counts as approved & backed when lenders cover the full amount.
 
-**Visual:** the code snippet, plus a 93% / 7% bar.
+**Visual:** the code snippet below, plus `docs/figures/target_balance.png`
+
+![Target balance](docs/figures/target_balance.png)
 
 **On the slide:**
 
@@ -528,7 +534,9 @@ df["approved"] = (df["funded_amount"] >= df["loan_amount"]).astype("int8")
 
 **Headline:** Five borrower-facing factors each shift approval by 7–10 points on a 93% baseline, roughly tripling or halving the failure rate.
 
-**Visual:** the table below as a diverging bar chart (difference in points).
+**Visual:** `docs/figures/effect_sizes.png`
+
+![Effect sizes](docs/figures/effect_sizes.png)
 
 **On the slide:**
 
@@ -588,7 +596,9 @@ df["approved"] = (df["funded_amount"] >= df["loan_amount"]).astype("int8")
 
 **Headline:** Seven steps take the raw 671k rows to a clean 661k-row dataset.
 
-**Visual:** numbered flow / funnel diagram.
+**Visual:** `docs/figures/cleaning_funnel.png`
+
+![Cleaning funnel](docs/figures/cleaning_funnel.png)
 
 **On the slide:**
 1. **Load safely:** keep Namibia's `"NA"`; parse timestamps
@@ -616,7 +626,9 @@ df["approved"] = (df["funded_amount"] >= df["loan_amount"]).astype("int8")
 
 **Headline:** From 20 raw columns we engineer ~45 features, each tied to an EDA finding and all available at posting time.
 
-**Visual:** the table, or a grouped diagram of feature families.
+**Visual:** `docs/figures/feature_families.png` (best single-feature AUC in each family)
+
+![Feature families](docs/figures/feature_families.png)
 
 **On the slide:**
 
@@ -640,6 +652,7 @@ df["approved"] = (df["funded_amount"] >= df["loan_amount"]).astype("int8")
   ```
 - Also: `is_round_amount`, `term_in_months` (capped), `post_quarter`, `post_year`, `is_december`, `log_country_volume`, `use_n_chars`, `use_missing`, `usd_denominated`.
 - Inclusion rule: computable at the moment of posting.
+- The chart ranks each family by its strongest feature: partner/country/region (0.77) and loan size (0.76) lead; sector/activity, borrowers and repayment form a middle tier (0.64–0.66); description text, disbursal and marketplace supply carry little standalone signal (≤ 0.54).
 
 **Why it matters for Kiva:**
 - **Relative size** turns "loan amount" into actionable guidance: "this loan is 2.5× the typical size for this sector in this country".
@@ -651,7 +664,9 @@ df["approved"] = (df["funded_amount"] >= df["loan_amount"]).astype("int8")
 
 **Headline:** Small categoricals get one-hot encoding; large ones get target and frequency encoding, all fit only on training data.
 
-**Visual:** the table.
+**Visual:** `docs/figures/encoding_cardinality.png`
+
+![Encoding cardinality](docs/figures/encoding_cardinality.png)
 
 **On the slide:**
 
