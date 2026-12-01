@@ -123,7 +123,7 @@ fig = card(h=5.6, title="Partner track record and loan size carry the most signa
 ax = fig.add_axes([0.36, 0.06, 0.52, 0.68])
 progress_bars(ax, fam.index, fam.values, .5, .8, lambda v: f"{v:.2f}",
               colors=[GREEN if v >= .6 else LIGHT for v in fam.values])
-save(fig, "02_feature_families")
+save(fig, "03_feature_families")
 
 # ---------------------------------------------------------------- 3. effect sizes
 def diff(mask):
@@ -149,7 +149,7 @@ for i, (lab, v) in enumerate(eff.items()):
     ax.text(v + (.6 if v > 0 else -.6), y, f"{v:+.0f}", va="center", ha="left" if v > 0 else "right", fontweight="bold", color=c)
     ax.text(-13.5, y, lab, va="center", ha="right", fontsize=12.5, color=DARK)
 ax.axvline(0, color=LIGHT, lw=1.2); ax.set_xlim(-13, 12); ax.set_ylim(-.7, len(eff) - .3); ax.axis("off")
-save(fig, "03_effect_sizes")
+save(fig, "04_effect_sizes")
 
 # ---------------------------------------------------------------- 4. compounding (single heatmap)
 rows = {
@@ -174,7 +174,7 @@ ax.set_yticks(range(grid.shape[0]), grid.index, fontsize=12.5, color=DARK)
 ax.xaxis.tick_top()
 for y in (1.5, 3.5):
     ax.axhline(y, color=CARD, lw=5)
-save(fig, "04_compounding")
+save(fig, "05_compounding")
 
 # ---------------------------------------------------------------- 5. near misses
 unf = df[df["approved"] == 0]
@@ -195,7 +195,7 @@ fig.text(0.73, 0.40, f"${gap[near].median():,.0f}", fontsize=34, color=GREEN)
 fig.text(0.73, 0.335, "median amount still missing", fontsize=12, color=TEXT)
 fig.text(0.73, 0.18, f"${gap[near].sum() / 3.5 / 1e3:,.0f}k / yr", fontsize=34, color=GREEN)
 fig.text(0.73, 0.115, f"would fund all ~{near.sum() / 3.5:,.0f} of them", fontsize=12, color=TEXT)
-save(fig, "05_near_misses")
+save(fig, "06_near_misses")
 
 # ---------------------------------------------------------------- 6. top features (deck progress bars)
 names = {
@@ -212,7 +212,7 @@ fig = card(h=6, title="28 of 71 features made the shortlist. The top 10:",
            caption="SINGLE-FEATURE AUC ON THE TRAINING SET  (0.5 = NO SIGNAL)")
 ax = fig.add_axes([0.36, 0.05, 0.52, 0.71])
 progress_bars(ax, [names.get(f, f) for f in top.index], top["uni_auc"].values, .5, .8, lambda v: f"{v:.2f}", lw=10)
-save(fig, "06_top_features")
+save(fig, "07_top_features")
 
 # ---------------------------------------------------------------- 7. class imbalance
 # (label, funded rows, expired rows, y position, label weight)
@@ -239,7 +239,7 @@ for x, lab, c in [(0.74, "funded", GREEN), (0.84, "expired", RED)]:
     fig.patches.append(FancyBboxPatch((x, 0.806), 0.013, 0.028, transform=fig.transFigure,
                                       boxstyle="round,pad=0,rounding_size=0.004", facecolor=c, edgecolor="none"))
     fig.text(x + 0.02, 0.82, lab, color=c, fontsize=11.5, va="center")
-save(fig, "07_class_imbalance")
+save(fig, "08_class_imbalance")
 
 # ---------------------------------------------------------------- 8. risk-flag baseline
 flags = ((df["loan_amount"] > 1000).astype(int) + (df["gender"] == "all male").astype(int)
@@ -264,4 +264,51 @@ fig.text(0.67, 0.58, f"{hi['share_loans'].sum():.0%}", fontsize=34, color=GREEN)
 fig.text(0.67, 0.515, "of loans have 2+ flags…", fontsize=12, color=TEXT)
 fig.text(0.67, 0.34, f"{hi['share_expired'].sum():.0%}", fontsize=34, color=RED)
 fig.text(0.67, 0.275, "…but hold this share of all expiries", fontsize=12, color=TEXT)
-save(fig, "08_risk_flags")
+save(fig, "09_risk_flags")
+
+# ---------------------------------------------------------------- 2. cleaning & encoding
+steps = [
+    ("Checked for duplicate loans", "exact rows, loan IDs, identical content ignoring ID", "0 found"),
+    ("Fixed Namibia's country code", 'its code "NA" was being read as missing', "8 rows"),
+    ("Dropped still-fundraising loans", "posted in the last 35 days, no final outcome", "−9,685"),
+    ("Dropped contradictory rows", "funded > requested, or funded with no date", "−3"),
+    ("Capped extreme values", r"amount to \$50–\$10k · term to 3–86 months", "1,544 rows"),
+    ("Filled missing values", "region → Unknown · partner → −1 + has-partner flag", "4 columns"),
+    ("Removed leakage columns", "lender_count, tags, funded_time, funded_amount", "4 columns"),
+    ("Removed duplicate features", "correlation ≥ 0.85 with a stronger feature", "8 features"),
+]
+fig = card(w=12, h=6.8, title="Cleaning and encoding the data",
+           caption="671,205 RAW ROWS  →  661,517 CLEAN LOANS  →  71 NUMERIC FEATURES")
+fig.text(0.045, 0.735, "CLEANING STEPS", fontsize=10, color=MUTED, fontweight="bold")
+for i, (lab, detail, val) in enumerate(steps):
+    y = 0.665 - i * 0.078
+    fig.text(0.058, y, str(i + 1), ha="center", va="center", fontsize=10.5, color="white", fontweight="bold",
+             bbox=dict(boxstyle="circle,pad=0.32", fc=GREEN if i else MUSTARD, ec="none"))
+    fig.text(0.085, y + 0.012, lab, va="center", fontsize=12.5, color=DARK, fontweight="semibold")
+    fig.text(0.085, y - 0.022, detail, va="center", fontsize=10, color=MUTED)
+    fig.text(0.515, y, val, va="center", ha="right", fontsize=12.5, color=RED if val.startswith("−") else DARK,
+             fontweight="bold")
+fig.lines.append(plt.Line2D([0.555, 0.555], [0.08, 0.75], transform=fig.transFigure, color=PALE, lw=1.2))
+
+fig.text(0.59, 0.735, "ENCODING CATEGORY COLUMNS", fontsize=10, color=MUTED, fontweight="bold")
+enc = pd.DataFrame({"levels": [4, 15, 67, 86, 163, 360, 11_721],
+                    "method": ["one-hot", "one-hot + target", "target", "target", "target", "target", "target"]},
+                   index=["Repayment", "Sector", "Currency", "Country", "Activity", "Partner", "Region"])
+ecol = {"one-hot": MUSTARD, "one-hot + target": "#8FB59A", "target": GREEN}
+ax = fig.add_axes([0.70, 0.27, 0.22, 0.43])
+ys = np.arange(len(enc))[::-1]
+ax.barh(ys, enc["levels"], color=[ecol[m] for m in enc["method"]], height=.62)
+for y, (lab, r) in zip(ys, enc.iterrows()):
+    ax.text(r["levels"] * 1.15, y, f"{r['levels']:,}", va="center", fontsize=10.5, color=DARK, fontweight="bold")
+ax.set_yticks(ys, enc.index, fontsize=11.5, color=DARK); ax.set_xscale("log"); ax.set_xlim(1, 60_000)
+ax.set_xticks([]); ax.minorticks_off(); ax.set_facecolor(CARD)
+fig.text(0.70, 0.235, "distinct values (log scale)", fontsize=9.5, color=MUTED)
+lx = 0.59
+for lab, c in [("one-hot", MUSTARD), ("one-hot + target", "#8FB59A"), ("target encoding", GREEN)]:
+    fig.patches.append(FancyBboxPatch((lx, 0.168), 0.011, 0.024, transform=fig.transFigure,
+                                      boxstyle="round,pad=0,rounding_size=0.003", facecolor=c, edgecolor="none"))
+    fig.text(lx + 0.016, 0.18, lab, fontsize=10, color=TEXT, va="center")
+    lx += 0.016 + len(lab) * 0.0058 + 0.022
+fig.text(0.59, 0.105, "One-hot: a 0/1 column per value. Target: each value → its smoothed past\nfunded rate, computed out-of-fold. Split 80/20 before encoding.",
+         fontsize=10, color=MUTED, va="center", linespacing=1.4)
+save(fig, "02_data_prep")

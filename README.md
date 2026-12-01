@@ -23,9 +23,22 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ---
 
-## 2 · Building day-one features
+## 2 · Cleaning and encoding the data
 
-![Feature families](docs/slides/02_feature_families.png)
+![Cleaning and encoding](docs/slides/02_data_prep.png)
+
+- **Duplicates:** we checked exact rows, loan IDs, and loans identical in every field except ID, and found **none**. We did remove **8 duplicate features**: pairs that moved together (correlation ≥ 0.85), keeping the stronger one.
+- **Cleaning:** fixed Namibia's code ("NA" was read as missing), dropped 9,685 still-fundraising loans and 3 contradictory rows, capped extreme amounts and terms, and filled missing region and partner values.
+- **Encoding:** small categories get **one-hot** encoding (one 0/1 column per value). Large ones like partner (360) and region (11,721) get **target encoding**, where each value becomes its smoothed past funded rate.
+- **Assumption:** we split 80/20 *before* encoding, and target encoding is computed out-of-fold, so no loan ever sees its own outcome.
+
+**Impact:** the model trains on clean, honest data. No double-counted loans, no future information, and partner history condensed into one number Kiva can also track on a partner dashboard.
+
+---
+
+## 3 · Building day-one features
+
+![Feature families](docs/slides/03_feature_families.png)
 
 | New feature | How we built it | Assumption |
 |---|---|---|
@@ -41,9 +54,9 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ---
 
-## 3 · What drives expiry
+## 4 · What drives expiry
 
-![Effect sizes](docs/slides/03_effect_sizes.png)
+![Effect sizes](docs/slides/04_effect_sizes.png)
 
 - Amount over $1,000, term over 14 months, and all-male borrowers each cut the funded rate by **~10 points**. That roughly **triples** the expiry rate, from 4% to 14%.
 - Bullet repayment costs 8 points. Posting in Jun–Jul costs 4.
@@ -53,9 +66,9 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ---
 
-## 4 · Risks compound
+## 5 · Risks compound
 
-![Compounding](docs/slides/04_compounding.png)
+![Compounding](docs/slides/05_compounding.png)
 
 - Loans of **$250 or less are funded ~99% of the time** whatever the borrower or terms.
 - Above $2,000 the gaps open up: all-male **69%** vs all-female 89%, bullet **59%** vs irregular 94%, terms over 20 months **74%** vs 98% for 8 months or less.
@@ -64,9 +77,9 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ---
 
-## 5 · Many expired loans were close
+## 6 · Many expired loans were close
 
-![Near misses](docs/slides/05_near_misses.png)
+![Near misses](docs/slides/06_near_misses.png)
 
 - Only **3%** of expired loans raised nothing. The median one reached **50%** of its target.
 - **18%** reached 75% or more, with a median gap of just **$175**.
@@ -76,22 +89,21 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ---
 
-## 6 · Encoding and the feature shortlist
+## 7 · The feature shortlist
 
-![Top features](docs/slides/06_top_features.png)
+![Top features](docs/slides/07_top_features.png)
 
-- **One-hot** encoding for small categories (repayment: 4 levels; sector: 15).
-- **Target encoding** for large ones (partner: 360; region: 11,721). Each value is replaced by its past funded rate, smoothed and computed out-of-fold so a loan never sees its own outcome.
-- We split train/test **before** encoding. We scored 71 features using the training set only and dropped near-duplicates (ρ ≥ 0.85), leaving **28 features**.
-- **Assumption:** the screen scores one feature at a time. Combinations (slide 4) get re-tested once a model exists.
+- We scored all 71 features on how well each one, by itself, separates funded from expired loans, using the training set only.
+- After dropping duplicate features (slide 2) and features with no signal, **28 made the shortlist**.
+- **Assumption:** the screen scores one feature at a time. Combinations (slide 5) get re-tested once a model exists.
 
 **Impact:** partner track record and relative loan size top the list. Both point to actions Kiva can take: partner coaching and size guidance.
 
 ---
 
-## 7 · Handling class imbalance
+## 8 · Handling class imbalance
 
-![Class imbalance](docs/slides/07_class_imbalance.png)
+![Class imbalance](docs/slides/08_class_imbalance.png)
 
 - We split the 661,517 loans **80 / 20** before anything else. The model learns from the **training set (529k)**. The **test set (132k) is held out** and used once to measure real-world performance. It's smaller by design: 20% still holds 8,716 expired loans, enough to measure recall to about ±1 point.
 - With **14 funded loans per expired one**, a model that always predicts "funded" is 93% accurate and useless.
@@ -102,9 +114,9 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ---
 
-## 8 · The baseline to beat, and next steps
+## 9 · The baseline to beat, and next steps
 
-![Risk flags](docs/slides/08_risk_flags.png)
+![Risk flags](docs/slides/09_risk_flags.png)
 
 - **A simple rule, no ML:** loans with 2+ of {amount > $1k, all-male, bullet, term > 14 months} are **21% of loans but 54% of expiries**.
 - **Next:** logistic regression (`C`, L1/L2), LightGBM (learning rate, leaves, `scale_pos_weight` ≈ 14, early stopping) and CatBoost (handles categories natively). Train on 2014–16, test on 2017.
