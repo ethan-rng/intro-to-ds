@@ -93,10 +93,10 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 
 ![Class imbalance](docs/slides/07_class_imbalance.png)
 
+- We split the 661,517 loans **80 / 20** before anything else. The model learns from the **training set (529k)**. The **test set (132k) is held out** and used once to measure real-world performance. It's smaller by design: 20% still holds 8,716 expired loans, enough to measure recall to about ±1 point.
 - With **14 funded loans per expired one**, a model that always predicts "funded" is 93% accurate and useless.
-- We prepared three options: **class weights** (expired counts ~14×), **undersampling** to 1:1 (70k rows), and **oversampling** to 1:1 (989k rows).
-- No SMOTE: it creates synthetic loans by blending real ones, and a loan halfway between two partners can't exist.
-- The test set stays at the **real ratio**. Models will be judged on recall and PR-AUC for expired loans, not accuracy.
+- We built three training options: **class weights** (expired counts ~14×), an **undersampled** 1:1 copy (70k rows), and an **oversampled** 1:1 copy (989k rows). No SMOTE: blending two loans from different partners creates a loan that can't exist.
+- The test set stays at the **real 14 : 1 ratio**. Models are judged on recall and PR-AUC for expired loans, not accuracy.
 
 **Impact:** a missed expiry (a borrower gets nothing) costs more than a false alarm (one loan gets extra promotion), so we tune toward catching expiries.
 

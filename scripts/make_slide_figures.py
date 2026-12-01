@@ -215,23 +215,30 @@ progress_bars(ax, [names.get(f, f) for f in top.index], top["uni_auc"].values, .
 save(fig, "06_top_features")
 
 # ---------------------------------------------------------------- 7. class imbalance
-sets = pd.DataFrame({"funded": [494_348, 34_865, 494_348, 123_588], "expired": [34_865, 34_865, 494_348, 8_716]},
-                    index=["Training set (original)", "Undersampled", "Oversampled", "Test set (untouched)"])
-fig = card(h=4.8, title="14 funded loans for every expired one",
-           caption="ROWS BY CLASS IN EACH VERSION OF THE DATA")
-ax = fig.add_axes([0.30, 0.08, 0.55, 0.62])
-for i, (lab, r) in enumerate(sets.iterrows()):
-    y = len(sets) - 1 - i
-    ax.barh(y, r["funded"], color=GREEN, height=.55)
-    ax.barh(y, r["expired"], left=r["funded"], color=RED, height=.55)
-    ax.text(-20_000, y, lab, ha="right", va="center", fontsize=12.5, color=DARK)
-    ax.text(r.sum() + 15_000, y, f"{r['funded'] / r['expired']:.0f} : 1" if r["funded"] != r["expired"] else "1 : 1",
-            va="center", fontweight="bold", color=DARK)
-ax.set_xlim(0, 1_150_000); ax.axis("off")
-for x, lab, c in [(0.30, "funded", GREEN), (0.41, "expired", RED)]:
-    fig.patches.append(FancyBboxPatch((x, 0.055), 0.014, 0.03, transform=fig.transFigure, boxstyle="round,pad=0,rounding_size=0.004",
-                                      facecolor=c, edgecolor="none"))
-    fig.text(x + 0.02, 0.07, lab, color=c, fontsize=11.5, va="center")
+# (label, funded rows, expired rows, y position, label weight)
+sets = [("Training set · 80%", 494_348, 34_865, 5.2, "bold"),
+        ("–  undersampled copy", 34_865, 34_865, 4.2, "normal"),
+        ("–  oversampled copy", 494_348, 494_348, 3.2, "normal"),
+        ("Test set · 20%, held out", 123_588, 8_716, 1.35, "bold")]
+fig = card(h=5.8, title="14 funded loans for every expired one",
+           caption="ROWS BY CLASS · 80 / 20 SPLIT OF 661,517 LOANS")
+ax = fig.add_axes([0.30, 0.04, 0.62, 0.72])
+for lab, f, e, y, wt in sets:
+    ax.barh(y, f, color=GREEN, height=.6)
+    ax.barh(y, e, left=f, color=RED, height=.6)
+    ax.text(-25_000, y, lab, ha="right", va="center", fontsize=12.5, color=DARK, fontweight=wt)
+    ratio = "1 : 1" if f == e else f"{f / e:.0f} : 1"
+    ax.text(f + e + 18_000, y, f"{(f + e) / 1e3:,.0f}k rows · {ratio}", va="center", fontweight="bold", color=DARK)
+ax.text(-500_000, 6.05, "USED TO TRAIN THE MODEL", fontsize=10, color=GREEN, fontweight="bold", va="center")
+ax.plot([-500_000, 1_250_000], [2.35, 2.35], color=LIGHT, lw=1, clip_on=False)
+ax.text(-500_000, 2.0, "USED ONCE, FOR THE FINAL SCORE", fontsize=10, color=GREEN, fontweight="bold", va="center")
+ax.text(0, 0.62, "Same 14 : 1 ratio as real life. Never rebalanced, never seen during training.",
+        fontsize=10.5, color=MUTED, va="center")
+ax.set_xlim(0, 1_250_000); ax.set_ylim(.3, 6.4); ax.axis("off")
+for x, lab, c in [(0.74, "funded", GREEN), (0.84, "expired", RED)]:
+    fig.patches.append(FancyBboxPatch((x, 0.806), 0.013, 0.028, transform=fig.transFigure,
+                                      boxstyle="round,pad=0,rounding_size=0.004", facecolor=c, edgecolor="none"))
+    fig.text(x + 0.02, 0.82, lab, color=c, fontsize=11.5, va="center")
 save(fig, "07_class_imbalance")
 
 # ---------------------------------------------------------------- 8. risk-flag baseline
