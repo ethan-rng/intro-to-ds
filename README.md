@@ -106,22 +106,59 @@ Data prep for a **day-one risk score**: flag the loans likely to expire so Kiva 
 ![Class imbalance](docs/slides/08_class_imbalance.png)
 
 - We split the 661,517 loans **80 / 20** before anything else. The model learns from the **training set (529k)**. The **test set (132k) is held out** and used once to measure real-world performance. It's smaller by design: 20% still holds 8,716 expired loans, enough to measure recall to about ±1 point.
-- With **14 funded loans per expired one**, a model that always predicts "funded" is 93% accurate and useless.
-- We built three training options: **class weights** (expired counts ~14×), an **undersampled** 1:1 copy (70k rows), and an **oversampled** 1:1 copy (989k rows). No SMOTE: blending two loans from different partners creates a loan that can't exist.
-- The test set stays at the **real 14 : 1 ratio**. Models are judged on recall and PR-AUC for expired loans, not accuracy.
+- With **14 funded loans per expired one**, a model learns that "funded" is almost always right and stops looking for expiries.
+- To push it back toward expiries we built three training options: **class weights** (each expired loan counts ~14×), an **undersampled** 1:1 copy (70k rows), and an **oversampled** 1:1 copy (989k rows). We'll compare all three.
+- The test set stays at the **real 14 : 1 ratio**, so results reflect what Kiva would actually see.
 
-**Impact:** a missed expiry (a borrower gets nothing) costs more than a false alarm (one loan gets extra promotion), so we tune toward catching expiries.
+**Impact:** a missed expiry (a borrower gets nothing) costs more than a false alarm (one loan gets extra promotion), so training is tilted toward catching expiries.
 
 ---
 
-## 9 · The baseline to beat, and next steps
+## 9 · Measuring success: the confusion matrix
 
-![Risk flags](docs/slides/09_risk_flags.png)
+![Confusion matrix](docs/slides/09_confusion_matrix.png)
 
-- **A simple rule, no ML:** loans with 2+ of {amount > $1k, all-male, bullet, term > 14 months} are **21% of loans but 54% of expiries**.
-- **Next:** logistic regression (`C`, L1/L2), LightGBM (learning rate, leaves, `scale_pos_weight` ≈ 14, early stopping) and CatBoost (handles categories natively). Train on 2014–16, test on 2017.
+- **Accuracy is misleading here.** "Always predict funded" scores **93%** while catching **zero** expiries. The 4-question rule scores only 80% but finds over half of them.
+- So we read every model through its **confusion matrix** and judge it on the expired class:
+  - **Recall** = expiries caught ÷ all expiries. Our **main metric**, because every miss is a borrower who gets nothing.
+  - **Precision** = expiries caught ÷ loans flagged. Keeps false alarms in check, since every flag uses up a promotion slot.
+  - **F1** combines the two into one number for comparing models.
+- **Plan:** use class weights / resampling to raise recall, then pick each model's **probability threshold** on validation data. A lower threshold catches more expiries but adds false alarms.
 
-**Impact:** Kiva could start promoting flagged loans today. The model has to catch more than 54% of expiries in the same share of loans to earn its place.
+**Impact:** the metric matches the decision. Kiva can choose how many loans it can afford to promote (precision) and see how many failures that prevents (recall).
+
+---
+
+## 10 · The 4-question rule: a baseline Kiva can use today
+
+![Risk flags](docs/slides/10_risk_flags.png)
+
+- Four yes/no questions at submission: amount > $1,000? all-male? bullet repayment? term > 14 months?
+- Loans with **2+ yeses** are **21% of loans but 54% of expiries** (recall 54%, precision 17%).
+- No model needed. It came straight from the EDA (slides 4–5).
+
+**Impact:** Kiva could start promoting flagged loans today. It also gives the models a concrete target: catch more than **54% of expiries while flagging the same 21% of loans**.
+
+---
+
+## 11 · Next steps: models that have to beat the rule
+
+![Next steps](docs/slides/11_next_steps.png)
+
+| Model | How it improves on the rule | Settings we'll tune |
+|---|---|---|
+| Logistic regression | Learns a weight for each flag instead of 1 point each, plus 24 more features | regularisation `C`, L1 vs L2, class weights |
+| Decision tree | Learns its own cut-offs (is $1,000 the right line?) and combinations | max depth, min samples per leaf |
+| Random forest | Averages many trees, so it's more stable than one tree | number of trees, max depth, features per split |
+| Gradient boosting | Adds trees one at a time, each fixing the last one's mistakes | number of trees, learning rate, max depth |
+| SVM | Finds the widest-margin boundary between funded and expired | `C`, kernel (linear vs RBF); trained on the 70k undersampled set for speed |
+| Basic neural network (MLP) | Learns non-linear patterns; hardest to explain | hidden layer sizes, regularisation, learning rate |
+
+- **Regression:** predict the **% of its target** a loan will raise, to find near-misses (slide 6).
+- **K-means clustering:** group partners by loan size, term and repayment mix, so coaching fits each group.
+- **Validation:** 5-fold cross-validation on the training set to tune settings, then **one** final confusion matrix on the held-out test set.
+
+**Impact:** we keep a model only if it beats the rule's 54% recall at the same 21% flag rate. Among models that pass, the simplest one wins, because partners need advice they can act on.
 
 ---
 

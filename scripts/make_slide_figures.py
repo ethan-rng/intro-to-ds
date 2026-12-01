@@ -264,7 +264,7 @@ fig.text(0.67, 0.58, f"{hi['share_loans'].sum():.0%}", fontsize=34, color=GREEN)
 fig.text(0.67, 0.515, "of loans have 2+ flags…", fontsize=12, color=TEXT)
 fig.text(0.67, 0.34, f"{hi['share_expired'].sum():.0%}", fontsize=34, color=RED)
 fig.text(0.67, 0.275, "…but hold this share of all expiries", fontsize=12, color=TEXT)
-save(fig, "09_risk_flags")
+save(fig, "10_risk_flags")
 
 # ---------------------------------------------------------------- 2. cleaning & encoding
 steps = [
@@ -312,3 +312,87 @@ for lab, c in [("one-hot", MUSTARD), ("one-hot + target", "#8FB59A"), ("target e
 fig.text(0.59, 0.105, "One-hot: a 0/1 column per value. Target: each value → its smoothed past\nfunded rate, computed out-of-fold. Split 80/20 before encoding.",
          fontsize=10, color=MUTED, va="center", linespacing=1.4)
 save(fig, "02_data_prep")
+
+# ---------------------------------------------------------------- 10. next steps: models vs the rule
+rule_recall = hi["share_expired"].sum()          # from section 8: share of expiries with 2+ flags
+budget = hi["share_loans"].sum()
+models = [
+    ("4-question rule", "today: 4 yes/no checks, each worth 1 point", True),
+    ("Logistic regression", "learns a weight for each flag, plus 24 more features", False),
+    ("Decision tree", "picks its own cut-offs and combinations from data", False),
+    ("Random forest", "averages many trees, so it's more stable", False),
+    ("Gradient boosting", "adds trees that fix the previous ones' mistakes", False),
+    ("SVM", "finds the widest-margin boundary between classes", False),
+    ("Basic neural network", "learns non-linear patterns; hardest to explain", False),
+]
+fig = card(w=12, h=6.6, title="Next steps: every model has to beat the 4-question rule",
+           caption=f"SHARE OF EXPIRIES CAUGHT WHEN FLAGGING THE RISKIEST {budget:.0%} OF LOANS")
+ax = fig.add_axes([0.25, 0.20, 0.30, 0.56])
+nrow = len(models)
+for i, (name, why, done) in enumerate(models):
+    y = nrow - 1 - i
+    ax.plot([0, 1], [y, y], color=TRACK, lw=12, solid_capstyle="round", zorder=1)
+    if done:
+        ax.plot([0, rule_recall], [y, y], color=MUSTARD, lw=12, solid_capstyle="round", zorder=2)
+        ax.text(1.04, y, f"{rule_recall:.0%}", va="center", fontsize=13, color=DARK, fontweight="bold")
+    else:
+        ax.text(1.04, y, "to test", va="center", fontsize=11, color=MUTED)
+    ax.text(-0.05, y, name, va="center", ha="right", fontsize=12.5, color=DARK, fontweight="semibold" if done else "normal")
+    fig.text(0.635, 0.20 + 0.56 * (y + .6) / (nrow - .1 + .6), why,
+             va="center", fontsize=10.5, color=MUTED if not done else TEXT)
+ax.axvline(rule_recall, color=MUSTARD, lw=1.6, ls=(0, (3, 2)), zorder=3)
+ax.text(rule_recall, nrow - .35, "bar to beat", ha="center", va="center", fontsize=10, color="#B8862B", fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.3", fc=CARD, ec="none"), zorder=4)
+ax.set_xlim(0, 1); ax.set_ylim(-.6, nrow - .1); ax.axis("off")
+fig.text(0.635, 0.765, "HOW IT IMPROVES ON THE RULE", fontsize=10, color=MUTED, fontweight="bold")
+fig.lines.append(plt.Line2D([0.045, 0.955], [0.155, 0.155], transform=fig.transFigure, color=PALE, lw=1.2))
+fig.text(0.045, 0.105, "ALSO FROM CLASS", fontsize=10, color=GREEN, fontweight="bold", va="center")
+fig.text(0.175, 0.105, "Regression: predict the % of its target a loan will raise   ·   K-means: group partners for coaching\n"
+                       "Validation: 5-fold cross-validation to tune, then one final score on the held-out test set",
+         fontsize=10.5, color=TEXT, va="center", linespacing=1.5)
+save(fig, "11_next_steps")
+
+# ---------------------------------------------------------------- 9. confusion matrices: why accuracy fails
+from matplotlib.patches import Rectangle
+exp_ = df["approved"] == 0
+flag_ = flags >= 2
+
+
+def cm(pred_expired):
+    tp = int((exp_ & pred_expired).sum()); fn = int((exp_ & ~pred_expired).sum())
+    fp = int((~exp_ & pred_expired).sum()); tn = int((~exp_ & ~pred_expired).sum())
+    acc = (tp + tn) / len(df); rec = tp / (tp + fn)
+    prec = tp / (tp + fp) if tp + fp else 0.0
+    f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+    return dict(tp=tp, fn=fn, fp=fp, tn=tn, acc=acc, rec=rec, prec=prec, f1=f1)
+
+
+panels = [("Always predict \"funded\"", cm(pd.Series(False, index=df.index))),
+          ("4-question rule (flag 2+)", cm(flag_))]
+fig = card(w=12, h=7, title="Why we don't judge on accuracy",
+           caption=f"CONFUSION MATRICES ON ALL {len(df):,} LOANS WITH A KNOWN OUTCOME")
+cw, ch = 0.15, 0.135
+for k, (name, m) in enumerate(panels):
+    x0, y0 = 0.20 + k * 0.45, 0.33
+    fig.text(x0 + cw, 0.68, name, ha="center", fontsize=14, color=DARK, fontweight="semibold")
+    fig.text(x0 + cw / 2, 0.625, "flagged as expiring", ha="center", fontsize=10, color=MUTED)
+    fig.text(x0 + 1.5 * cw, 0.625, "predicted funded", ha="center", fontsize=10, color=MUTED)
+    fig.text(x0 - 0.01, y0 + 1.5 * ch, "actually\nexpired", ha="right", va="center", fontsize=10.5, color=DARK)
+    fig.text(x0 - 0.01, y0 + 0.5 * ch, "actually\nfunded", ha="right", va="center", fontsize=10.5, color=DARK)
+    cells = [(0, 1, m["tp"], "caught", GREEN, "white"), (1, 1, m["fn"], "missed: borrower gets nothing", RED, "white"),
+             (0, 0, m["fp"], "false alarm: extra promotion", "#F3DFAE", DARK), (1, 0, m["tn"], "correctly left alone", TRACK, DARK)]
+    for c, r, val, lab, fc, tc in cells:
+        fig.patches.append(Rectangle((x0 + c * cw, y0 + r * ch), cw - 0.004, ch - 0.007, transform=fig.transFigure,
+                                     facecolor=fc, edgecolor="none"))
+        fig.text(x0 + c * cw + cw / 2, y0 + r * ch + ch * .58, f"{val:,}", ha="center", va="center", fontsize=17,
+                 color=tc, fontweight="bold")
+        fig.text(x0 + c * cw + cw / 2, y0 + r * ch + ch * .26, lab, ha="center", va="center", fontsize=8.6, color=tc)
+    for j, (lab, v, col) in enumerate([("accuracy", m["acc"], MUTED), ("recall", m["rec"], GREEN),
+                                       ("precision", m["prec"], GREEN), ("F1", m["f1"], GREEN)]):
+        xx = x0 - 0.02 + j * 0.088
+        fig.text(xx, 0.215, f"{v:.0%}", fontsize=22, color=col)
+        fig.text(xx, 0.17, lab, fontsize=10.5, color=TEXT)
+fig.text(0.5, 0.085, f"Accuracy rewards the useless model ({panels[0][1]['acc']:.0%} vs {panels[1][1]['acc']:.0%}). "
+         "Recall, precision and F1 show the rule is the one that actually finds expiries.",
+         ha="center", fontsize=11, color=DARK, fontweight="semibold")
+save(fig, "09_confusion_matrix")
